@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Licznik znaków</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #fafaf9;
+    --fg: #1c1917;
+    --muted: #78716c;
+    --border: #d6d3d1;
+    --accent: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1917;
+      --fg: #f5f5f4;
+      --muted: #a8a29e;
+      --border: #44403c;
+      --accent: #60a5fa;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.5 system-ui, sans-serif;
+  }
+  main { max-width: 42rem; margin: 0 auto; padding: 2rem 1rem; }
+  h1 { font-size: 1.25rem; font-weight: 600; margin: 0 0 1rem; }
+  textarea {
+    width: 100%;
+    min-height: 8rem;
+    padding: .75rem;
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    resize: vertical;
+  }
+  textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  #result {
+    margin: 1rem 0 .25rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #summary { margin: 0; color: var(--muted); font-size: .875rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Licznik znaków</h1>
+  <textarea id="input" placeholder="np. Ala ma kota." spellcheck="false" autofocus></textarea>
+  <p id="result" aria-live="polite"></p>
+  <p id="summary"></p>
+</main>
+<script>
+const input = document.getElementById('input');
+const result = document.getElementById('result');
+const summary = document.getElementById('summary');
+const segmenter = 'Segmenter' in Intl ? new Intl.Segmenter('pl', { granularity: 'grapheme' }) : null;
+
+function graphemes(text) {
+  const normalized = text.normalize('NFC');
+  return segmenter
+    ? Array.from(segmenter.segment(normalized), s => s.segment)
+    : Array.from(normalized);
+}
+
+function count(text) {
+  const counts = new Map();
+  for (const ch of graphemes(text)) {
+    if (/^\s+$/u.test(ch)) continue;
+    counts.set(ch, (counts.get(ch) || 0) + 1);
+  }
+  return counts;
+}
+
+function label(ch) {
+  return /^\p{L}/u.test(ch) ? ch : JSON.stringify(ch);
+}
+
+function format(counts) {
+  const groups = new Map();
+  for (const [ch, n] of counts) {
+    const key = ch.toLocaleLowerCase('pl');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(`${label(ch)}-${n}`);
+  }
+  return Array.from(groups.values()).flat().join(', ');
+}
+
+function update() {
+  const counts = count(input.value);
+  let total = 0;
+  for (const n of counts.values()) total += n;
+  result.textContent = format(counts);
+  summary.textContent = counts.size ? `Znaków: ${total} · różnych: ${counts.size}` : '';
+}
+
+input.addEventListener('input', update);
+update();
+</script>
+</body>
+</html>
